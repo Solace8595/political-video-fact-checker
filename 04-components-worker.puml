@@ -1,0 +1,35 @@
+@startuml 04-components-worker
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+
+title C4-L3. Компоненты контейнера Processing Worker
+
+Container_Boundary(worker, "Processing Worker — Python + Celery") {
+    Component(taskConsumer, "AnalysisTaskConsumer", "[Component] Celery Task", "Получает задачу анализа из очереди. Запускает конвейер обработки. FR-03–FR-06, FR-09–FR-12")
+    Component(mediaService, "MediaProcessingService", "[Component] FFmpeg wrapper", "Извлекает аудиодорожку из видео. FR-03")
+    Component(speechService, "SpeechRecognitionService", "[Component] faster-whisper", "Преобразует речь в текст и временные метки. FR-04")
+    Component(claimExtractor, "ClaimExtractionService", "[Component] Python + NLP", "Выделяет фактические утверждения из транскрипции. FR-05")
+    Component(claimClassifier, "ClaimClassificationService", "[Component] Python + NLP", "Классифицирует типы фактических утверждений. FR-06")
+    Component(evidenceSearch, "EvidenceSearchService", "[Component] Python HTTP client", "Ищет материалы только в разрешённом каталоге источников. FR-09")
+    Component(verificationService, "VerificationService", "[Component] Python", "Сопоставляет утверждения с доказательствами и определяет статус проверки. FR-11, FR-12")
+    Component(resultRepository, "ProcessingRepository", "[Component] SQLAlchemy", "Сохраняет транскрипцию, утверждения, доказательства и статусы")
+}
+
+ContainerQueue(broker, "RabbitMQ", "[Container: Message Broker] RabbitMQ", "Очередь фоновых задач")
+ContainerDb(db, "PostgreSQL", "[Container: Database] PostgreSQL", "Структурированные результаты анализа")
+Container(files, "File Storage", "[Container: File Storage] Local filesystem", "Исходное видео и аудио")
+System_Ext(sources, "Разрешённые информационные источники", "Официальные сайты и открытые публикации")
+
+Rel(broker, taskConsumer, "Передаёт задачу", "AMQP")
+Rel(taskConsumer, mediaService, "Запускает обработку", "in-process call")
+Rel(mediaService, speechService, "Передаёт аудиофайл", "in-process call")
+Rel(speechService, claimExtractor, "Передаёт транскрипцию", "in-process call")
+Rel(claimExtractor, claimClassifier, "Передаёт утверждения", "in-process call")
+Rel(claimClassifier, evidenceSearch, "Передаёт утверждения для поиска", "in-process call")
+Rel(evidenceSearch, sources, "Получает страницы и материалы", "HTTPS")
+Rel(evidenceSearch, verificationService, "Передаёт найденные материалы", "in-process call")
+Rel(verificationService, resultRepository, "Передаёт результаты проверки", "in-process call")
+Rel(taskConsumer, files, "Читает видео/аудио", "File I/O")
+Rel(mediaService, files, "Читает видео и сохраняет аудио", "File I/O")
+Rel(resultRepository, db, "Сохраняет результаты", "SQL")
+
+@enduml
