@@ -42,9 +42,9 @@
 
 ### Диаграмма
 
-![System Context](./docs/c4/01-context.png)
+![Диаграмма системного контекста](./с4/01-context.png)
 
-Исходный файл: [`01-context.puml`](./docs/c4/01-context.puml).
+Исходный файл: [01-context.puml](./с4/01-context.puml)
 
 ### Описание элементов
 
@@ -72,9 +72,9 @@
 
 ### Диаграмма
 
-![Containers](./docs/c4/02-containers.png)
+![Диаграмма контейнеров](./с4/02-containers.png)
 
-Исходный файл: [`02-containers.puml`](./docs/c4/02-containers.puml).
+Исходный файл: [02-containers.puml](./с4/02-containers.puml)
 
 ### Описание контейнеров
 
@@ -112,9 +112,9 @@ Backend API выбран для детализации, поскольку он 
 
 ### Диаграмма
 
-![Components API](./docs/c4/03-components-api.png)
+![Диаграмма компонентов Backend API](./с4/03-components-api.png)
 
-Исходный файл: [`03-components-api.puml`](./docs/c4/03-components-api.puml).
+Исходный файл: [03-components-api.puml](./с4/03-components-api.puml)
 
 ### Описание компонентов
 
@@ -140,9 +140,9 @@ Processing Worker выбран для второй компонентной ди
 
 ### Диаграмма
 
-![Components Worker](./docs/c4/04-components-worker.png)
+![Диаграмма компонентов Processing Worker](./с4/04-components-worker.png)
 
-Исходный файл: [`04-components-worker.puml`](./docs/c4/04-components-worker.puml).
+Исходный файл: [04-components-worker.puml](./с4/04-components-worker.puml)
 
 ### Описание компонентов
 
