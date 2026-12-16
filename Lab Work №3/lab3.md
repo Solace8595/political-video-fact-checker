@@ -37,159 +37,116 @@
 
 ## 1. Диаграммы модели C4
 
-В этом разделе используются диаграммы контейнеров и компонентов из лабораторной работы №2. На диаграмме контейнеров необходимо визуально выделить контейнер **Processing Worker**. На диаграмме компонентов необходимо выделить компоненты, для которых в разделе 4 приводятся проектируемые фрагменты кода.
+В данном разделе представлены диаграммы контейнеров и компонентов C4 из лабораторной работы №2. Для дальнейшей программной реализации выбран контейнер `Processing Worker`, в котором выполняется основная логика обработки видеоматериалов и проверки фактических утверждений.
 
 ### 1.1. Диаграмма контейнеров
 
-Вставить актуальную диаграмму C4-L2 из ЛР2:
+![Диаграмма контейнеров](../Lab%20Work%20%E2%84%962/с4/02-containers.png)
 
-`docs/c4/02-containers.png`
+На диаграмме представлены основные контейнеры системы, их взаимодействие и используемые хранилища.
 
-**Детализируемый контейнер — Processing Worker.** Он выбран потому, что в нём выполняется основная последовательность обработки видеоматериала: извлечение аудио, распознавание речи, выделение и классификация утверждений, поиск материалов, проверка и формирование отчёта.
-
-Архитектурные решения сохраняются такими же, как в ЛР2:
-- Web UI — веб-интерфейс на React и TypeScript;
-- Backend API — API на Python и FastAPI;
-- Processing Worker — фоновая обработка на Python и Celery;
-- Redis — брокер задач Celery и хранилище результата/состояния фоновой задачи;
-- PostgreSQL — каталог разрешённых информационных источников;
-- локальное файловое хранилище — исходное видео, промежуточное аудио и временный отчёт;
-- внешние информационные ресурсы — источники, к которым выполняются поисковые запросы.
-
-PostgreSQL в фактической архитектуре содержит только каталог источников. Транскрипция, утверждения, результаты поиска и отчёт не сохраняются в PostgreSQL.
+Для дальнейшей детализации выбран **Processing Worker**, поскольку он отвечает за обработку видео, распознавание речи, выделение и классификацию утверждений, поиск информации, проверку фактов и формирование итогового отчёта.
 
 ### 1.2. Диаграмма компонентов
 
-Вставить актуальную диаграмму компонентов контейнера Processing Worker из ЛР2:
+![Диаграмма компонентов Processing Worker](../Lab%20Work%20%E2%84%962/с4/04-components-worker.png)
 
-`docs/c4/04-components-worker.png`
+На диаграмме показана внутренняя структура контейнера `Processing Worker`. Его компоненты выполняют отдельные этапы обработки видеоматериала.
 
-На диаграмме должны быть явно выделены следующие компоненты, которые рассматриваются в программном примере:
-
-| Компонент C4 | Назначение | Связанные требования ЛР1 | Проектируемый модуль |
+| № | Компонент | Назначение | Связанные требования |
 |---|---|---|---|
-| `AnalysisTaskConsumer` | Получает задачу анализа и запускает конвейер | FR-01–FR-12 | `src/worker/tasks.py` |
-| `MediaProcessingService` | Проверяет/обрабатывает медиа и извлекает аудио | FR-02, FR-03 | `src/worker/services/media_processing.py` |
-| `SpeechRecognitionService` | Преобразует аудио в текст | FR-04 | `src/worker/services/speech_recognition.py` |
-| `ClaimExtractionService` | Выделяет фактические утверждения | FR-05 | `src/worker/services/claim_extraction.py` |
-| `ClaimClassificationService` | Классифицирует утверждения | FR-06 | `src/worker/services/claim_classification.py` |
-| `EvidenceSearchService` | Ищет материалы в разрешённых источниках | FR-07 | `src/worker/services/evidence_search.py` |
-| `SourceRepository` | Читает каталог разрешённых источников из PostgreSQL | FR-08 | `src/worker/repositories/source_repository.py` |
-| `VerificationService` | Сопоставляет утверждения с материалами и определяет статус | FR-09, FR-10 | `src/worker/services/verification.py` |
-| `ReportGenerationService` | Формирует временный итоговый отчёт | FR-12 | `src/worker/services/report_generation.py` |
+| 1 | `AnalysisTaskConsumer` | Получение задач из Redis и управление процессом обработки | FR-03–FR-06 |
+| 2 | `MediaProcessingService` | Проверка и обработка видео, извлечение аудио | FR-01, FR-02, FR-03 |
+| 3 | `SpeechRecognitionService` | Преобразование речи в текст | FR-04 |
+| 4 | `ClaimExtractionService` | Выделение фактических утверждений из текста | FR-05 |
+| 5 | `ClaimClassificationService` | Классификация выделенных утверждений | FR-06 |
+| 6 | `EvidenceSearchService` | Поиск материалов в разрешённых источниках | FR-07 |
+| 7 | `SourceRepository` | Получение каталога разрешённых источников из PostgreSQL | FR-08 |
+| 8 | `VerificationService` | Сопоставление утверждений с найденными материалами и определение статуса проверки | FR-09, FR-10 |
+| 9 | `ReportGenerationService` | Формирование итогового отчёта | FR-12 |
 
-`FR-11` реализуется на уровне представления результата: сведения об обосновании и использованных источниках включаются в отчёт компонентами проверки и формирования отчёта, а Backend API и Web UI обеспечивают их выдачу и просмотр. `FR-13` выполняется разработчиком непосредственно через СУБД, без отдельного веб-интерфейса управления каталогом. `FR-14` обеспечивается выдачей сформированного отчёта для просмотра или скачивания.
+Выбранные компоненты будут использоваться при проектировании диаграммы последовательности и рассмотрении принципов KISS, YAGNI, DRY и SOLID в последующих разделах работы.
+
+PostgreSQL используется для хранения каталога разрешённых источников. Промежуточные результаты обработки передаются между компонентами в рамках текущей задачи, а видео, аудио и временный отчёт размещаются в файловом хранилище.
 
 ---
 
 ## 2. Диаграмма последовательности
 
-Диаграмма описывает UC-01 [FR-01] «Загрузка и анализ видеоматериала». В ней используются реальные контейнеры и компоненты, указанные в C4-модели. Для каждого вызова приведено имя метода или API-операции с параметрами. Ответы показаны обратными стрелками. Альтернативная ветвь `alt` обрабатывает некорректный видеоматериал.
+Диаграмма последовательности описывает UC-01 [FR-01] «Загрузка и анализ видеоматериала». Она показывает взаимодействие пользователя, Web UI, Backend API и компонентов Processing Worker на протяжении всего процесса анализа видео.
 
-Исходный текст диаграммы: `docs/sequence.mmd`.
+Для построения диаграммы использованы компоненты, представленные в C4-модели. Вызовы между компонентами обозначены именами методов и передаваемыми параметрами. Возвращаемые значения показаны обратными стрелками. Для отображения альтернативных сценариев и параллельных процессов используются конструкции `alt`, `opt` и `par`.
+## 2. Диаграмма последовательности
+
+Диаграмма описывает UC-01 [FR-01] «Загрузка и анализ видеоматериала».
 
 ```mermaid
 sequenceDiagram
-    autonumber
     actor User as Пользователь
     participant UI as Web UI
     participant API as Backend API
-    participant FS as File Storage
     participant Redis as Redis
-    participant Consumer as AnalysisTaskConsumer
-    participant Media as MediaProcessingService
-    participant ASR as SpeechRecognitionService
-    participant Extract as ClaimExtractionService
-    participant Classify as ClaimClassificationService
-    participant Search as EvidenceSearchService
-    participant Repo as SourceRepository
-    participant DB as PostgreSQL
-    participant External as Разрешённые внешние источники
-    participant Verify as VerificationService
-    participant Report as ReportGenerationService
+    participant Worker as Processing Worker
 
-    User->>UI: selectVideo(file) / submitVideoUrl(url)
-    UI->>API: createAnalysis(file, videoUrl)
-    API->>API: validateVideo(file, videoUrl)
-    alt Видео некорректно или недоступно
-        API-->>UI: ValidationError(code, message)
-        UI-->>User: showError(message)
-    else Видео прошло проверку
-        API->>FS: saveVideo(file, videoUrl)
-        FS-->>API: videoPath
-        API->>Redis: enqueueAnalysis(videoPath)
-        Redis-->>API: taskId
-        API-->>UI: AnalysisAccepted(taskId)
-        UI-->>User: showProcessing(taskId)
+    User->>UI: selectVideo(file)
+    UI->>API: createAnalysis(file)
+    API->>Redis: enqueueTask(taskId, videoPath)
+    Redis-->>API: taskQueued(taskId)
+    API-->>UI: AnalysisAccepted(taskId)
+    UI-->>User: showProcessing(taskId)
 
-        Redis->>Consumer: receiveTask(taskId, videoPath)
-        Consumer->>Media: prepareAudio(videoPath)
-        Media->>FS: readVideo(videoPath)
-        FS-->>Media: videoBytes
-        Media->>Media: extractAudio(videoBytes)
-        Media->>FS: saveAudio(audioBytes)
-        FS-->>Media: audioPath
-        Media-->>Consumer: AudioPrepared(audioPath)
+    Redis->>Worker: receiveTask(taskId, videoPath)
+    Worker->>Worker: processVideo(videoPath)
+    Worker-->>Redis: updateTaskStatus(taskId, "completed")
 
-        Consumer->>ASR: transcribe(audioPath, language="ru")
-        ASR-->>Consumer: Transcript(text, segments)
-
-        Consumer->>Extract: extractClaims(transcript)
-        Extract-->>Consumer: claims
-
-        Consumer->>Classify: classifyClaims(claims)
-        Classify-->>Consumer: classifiedClaims
-
-        Consumer->>Search: findEvidence(classifiedClaims)
-        Search->>Repo: getAllowedSources()
-        Repo->>DB: selectAllowedSources()
-        DB-->>Repo: sourceRecords
-        Repo-->>Search: allowedSources
-        Search->>External: searchClaims(classifiedClaims, allowedSources)
-        External-->>Search: evidenceItems
-        Search-->>Consumer: evidenceItems
-
-        Consumer->>Verify: verifyClaims(classifiedClaims, evidenceItems)
-        Verify-->>Consumer: verificationResults
-
-        Consumer->>Report: generateReport(taskId, verificationResults)
-        Report->>FS: saveTemporaryReport(taskId, reportContent)
-        FS-->>Report: reportPath
-        Report-->>Consumer: reportPath
-        Consumer->>Redis: storeTaskResult(taskId, reportPath, status="completed")
-        Redis-->>Consumer: resultStored
-
-        loop Пока задача не завершена
-            UI->>API: getAnalysisStatus(taskId)
-            API->>Redis: getTaskStatus(taskId)
-            Redis-->>API: status
-            API-->>UI: AnalysisStatus(status)
-        end
-        UI->>API: getAnalysisReport(taskId)
-        API->>Redis: getTaskResult(taskId)
-        Redis-->>API: reportPath
-        API->>FS: readReport(reportPath)
-        FS-->>API: reportContent
-        API-->>UI: AnalysisReport(reportContent)
-        UI-->>User: displayReport(reportContent)
-        User->>UI: downloadReport()
-        UI-->>User: reportFile
-    end
+    UI->>API: getAnalysisStatus(taskId)
+    API->>Redis: getTaskStatus(taskId)
+    Redis-->>API: status
+    API-->>UI: AnalysisStatus(status)
 ```
 
-### 2.1. Пояснение к диаграмме
+### 2.1. Описание последовательности взаимодействия
 
-1. Пользователь выбирает локальный видеофайл или указывает ссылку. Web UI передаёт данные в Backend API методом `createAnalysis(file, videoUrl)`.
-2. Backend API проверяет входные параметры. Если видео не прошло проверку, API возвращает ошибку, а интерфейс показывает её пользователю. Задача в очередь не отправляется.
-3. Если видео корректно, API сохраняет его в File Storage, публикует фоновую задачу в Redis и возвращает идентификатор задачи.
-4. `AnalysisTaskConsumer` получает задачу и вызывает `MediaProcessingService`, который читает видео, извлекает аудио и сохраняет промежуточный аудиофайл.
-5. `SpeechRecognitionService` преобразует аудио в текст. Далее `ClaimExtractionService` выделяет фактические утверждения, а `ClaimClassificationService` определяет их типы.
-6. `EvidenceSearchService` запрашивает у `SourceRepository` каталог разрешённых источников. Репозиторий читает записи из PostgreSQL. Поиск выполняется только в пределах полученного каталога.
-7. `VerificationService` сопоставляет утверждения и найденные материалы и формирует статусы проверки с обоснованиями.
-8. `ReportGenerationService` формирует отчёт и сохраняет его во временном файловом хранилище. `AnalysisTaskConsumer` записывает результат и состояние задачи в Redis.
-9. Web UI периодически запрашивает состояние задачи у Backend API. После завершения пользователь запрашивает отчёт; API получает путь к нему из Redis, читает файл из File Storage и возвращает содержимое интерфейсу.
+1. Пользователь выбирает видеофайл или указывает ссылку на видеоматериал. Web UI передаёт данные в `VideoController` методом `createAnalysis(file, videoUrl)`.
 
-**Примечание об ошибках:** кроме показанной альтернативы некорректного видео, при реализации необходимо обработать ошибку распознавания речи, отсутствие выделенных утверждений и недоступность внешнего поискового сервиса. В этих случаях задача должна завершаться контролируемым статусом ошибки или неполного результата, а пользователь должен получать понятное сообщение.
+2. `VideoController` вызывает `AnalysisApplicationService`, который проверяет входные данные. Если видео некорректно или недоступно, система возвращает ошибку, а интерфейс отображает сообщение пользователю. В противном случае обработка продолжается.
+
+3. `AnalysisApplicationService` сохраняет исходное видео в File Storage и передаёт задачу компоненту `AnalysisTaskPublisher`. Он помещает задачу в Redis, после чего Backend API возвращает пользователю идентификатор задачи и сообщение о начале обработки.
+
+4. `AnalysisTaskConsumer` получает задачу из очереди Redis и передаёт видео компоненту `MediaProcessingService`. Он извлекает аудиодорожку из видео и сохраняет промежуточный аудиофайл в File Storage.
+
+5. `SpeechRecognitionService` преобразует аудио в текст. При успешном распознавании транскрипция передаётся компоненту `ClaimExtractionService`, который выделяет фактические утверждения. В случае ошибки распознавания задача получает статус ошибки.
+
+6. Если утверждения найдены, `ClaimClassificationService` определяет их типы. Далее `EvidenceSearchService` обращается к `SourceRepository` для получения каталога разрешённых источников. `SourceRepository` выполняет запрос к PostgreSQL и возвращает записи из каталога источников.
+
+7. `EvidenceSearchService` выполняет поиск материалов во внешних источниках, используя полученный каталог. Если поисковый сервис недоступен, обработка продолжается без найденных материалов, а соответствующее предупреждение передаётся дальше.
+
+8. `VerificationService` сопоставляет выделенные утверждения с найденными материалами и формирует результаты проверки. Если утверждения отсутствуют, проверка доказательств не выполняется, а отчёт формируется с соответствующим предупреждением.
+
+9. `ReportGenerationService` формирует итоговый отчёт и сохраняет его во временном файловом хранилище. После этого `AnalysisTaskConsumer` записывает в Redis путь к отчёту и состояние задачи.
+
+10. Пока задача выполняется, Web UI периодически запрашивает её состояние через `VideoController` и `AnalysisApplicationService`. Данные о состоянии извлекаются из Redis. После завершения обработки интерфейс запрашивает отчёт через `ReportController` и `ReportsService`. Отчёт извлекается из File Storage, возвращается в Web UI и отображается пользователю. Пользователь может сохранить его на своё устройство.
+
+### 2.2. Обработка альтернативных сценариев
+
+Диаграмма также предусматривает следующие альтернативные ситуации:
+
+- **Некорректное или недоступное видео.** Система возвращает ошибку проверки входных данных. Задача анализа не создаётся.
+- **Ошибка распознавания речи.** Задача получает статус `failed`, а пользователю отображается сообщение об ошибке.
+- **Отсутствие фактических утверждений.** Проверка доказательств не выполняется, но система формирует отчёт с предупреждением об отсутствии утверждений.
+- **Недоступность внешнего поискового сервиса.** Проверка выполняется без найденных материалов. В отчёте указывается, что доказательств недостаточно или поиск не был выполнен.
+
+Таким образом, диаграмма отражает полный цикл выполнения UC-01 [FR-01], включая взаимодействие основных компонентов системы, передачу данных между ними, получение результата и обработку альтернативных сценариев.
+
+### 2.3. Используемые хранилища
+
+В процессе выполнения сценария используются следующие хранилища:
+
+- **Redis** — очередь фоновых задач, состояние выполнения и путь к сформированному отчёту.
+- **PostgreSQL** — каталог разрешённых информационных источников.
+- **File Storage** — исходные видеофайлы, промежуточные аудиофайлы и временные отчёты.
+
+Результаты анализа хранятся временно и не предполагают ведения постоянной истории проверок.
 
 ---
 
