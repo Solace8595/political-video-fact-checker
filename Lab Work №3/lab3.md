@@ -78,31 +78,148 @@ PostgreSQL используется для хранения каталога р�
 Для построения диаграммы использованы компоненты, представленные в C4-модели. Вызовы между компонентами обозначены именами методов и передаваемыми параметрами. Возвращаемые значения показаны обратными стрелками. Для отображения альтернативных сценариев и параллельных процессов используются конструкции `alt`, `opt` и `par`.
 ## 2. Диаграмма последовательности
 
-Диаграмма описывает UC-01 [FR-01] «Загрузка и анализ видеоматериала».
+Диаграмма последовательности описывает UC-01 [FR-01] «Загрузка и анализ видеоматериала». Она показывает взаимодействие пользователя, Web UI, Backend API и компонентов Processing Worker на протяжении всего процесса анализа видео.
+
+Для построения диаграммы использованы компоненты, представленные в C4-модели. Вызовы между компонентами обозначены именами методов и передаваемыми параметрами. Возвращаемые значения показаны обратными стрелками. Для отображения альтернативных сценариев и параллельных процессов используются конструкции `alt`, `opt` и `par`.
 
 ```mermaid
 sequenceDiagram
+    autonumber
     actor User as Пользователь
     participant UI as Web UI
-    participant API as Backend API
+    participant VC as VideoController
+    participant App as AnalysisApplicationService
+    participant Publisher as AnalysisTaskPublisher
+    participant FS as File Storage
     participant Redis as Redis
-    participant Worker as Processing Worker
+    participant Consumer as AnalysisTaskConsumer
+    participant Media as MediaProcessingService
+    participant ASR as SpeechRecognitionService
+    participant Extract as ClaimExtractionService
+    participant Classify as ClaimClassificationService
+    participant Search as EvidenceSearchService
+    participant Repo as SourceRepository
+    participant DB as PostgreSQL
+    participant External as Разрешённые внешние источники
+    participant Verify as VerificationService
+    participant Report as ReportGenerationService
+    participant RC as ReportController
+    participant Reports as ReportsService
 
-    User->>UI: selectVideo(file)
-    UI->>API: createAnalysis(file)
-    API->>Redis: enqueueTask(taskId, videoPath)
-    Redis-->>API: taskQueued(taskId)
-    API-->>UI: AnalysisAccepted(taskId)
-    UI-->>User: showProcessing(taskId)
+    User->>UI: selectVideo(file) / enterVideoUrl(url)
+    UI->>VC: createAnalysis(file, videoUrl)
+    VC->>App: createAnalysis(file, videoUrl)
+    App->>App: validateInput(file, videoUrl)
 
-    Redis->>Worker: receiveTask(taskId, videoPath)
-    Worker->>Worker: processVideo(videoPath)
-    Worker-->>Redis: updateTaskStatus(taskId, "completed")
+    alt Видео некорректно или недоступно
+        App-->>VC: ValidationError(code, message)
+        VC-->>UI: 400 ValidationError(code, message)
+        UI-->>User: showError(message)
+    else Видео прошло проверку
+        App->>App: createTaskId()
+        App->>FS: saveVideo(file, videoUrl)
+        FS-->>App: videoPath
+        App->>Publisher: publishAnalysisTask(taskId, videoPath)
+        Publisher->>Redis: enqueueTask(queueName, taskId, videoPath)
+        Redis-->>Publisher: taskQueued(taskId)
+        Publisher-->>App: taskPublished(taskId)
+        App-->>VC: AnalysisAccepted(taskId)
+        VC-->>UI: 202 AnalysisAccepted(taskId)
+        UI-->>User: showProcessing(taskId)
 
-    UI->>API: getAnalysisStatus(taskId)
-    API->>Redis: getTaskStatus(taskId)
-    Redis-->>API: status
-    API-->>UI: AnalysisStatus(status)
+        par Фоновая обработка видео
+            Consumer->>Redis: reserveTask(queueName="analysis")
+            Redis-->>Consumer: AnalysisTask(taskId, videoPath)
+            Consumer->>Redis: setTaskStatus(taskId, status="processing")
+            Redis-->>Consumer: statusUpdated
+
+            Consumer->>Media: prepareAudio(videoPath)
+            Media->>FS: readVideo(videoPath)
+            FS-->>Media: videoFile
+            Media->>Media: extractAudio(videoFile)
+            Media->>FS: saveAudio(audioData)
+            FS-->>Media: audioPath
+            Media-->>Consumer: AudioPrepared(audioPath)
+
+            Consumer->>ASR: transcribe(audioPath, language="ru")
+
+            alt Ошибка распознавания речи
+                ASR-->>Consumer: RecognitionError(code, message)
+                Consumer->>Redis: setTaskStatus(taskId, status="failed", error=message)
+                Redis-->>Consumer: statusUpdated
+            else Распознавание выполнено успешно
+                ASR-->>Consumer: Transcript(text, segments)
+                Consumer->>Extract: extractClaims(transcript)
+                Extract-->>Consumer: claims
+
+                alt Фактические утверждения не найдены
+                    Note over Consumer,Extract: claims = []; verificationResults = []; warnings = ["no_claims"]
+                else Утверждения найдены
+                    Consumer->>Classify: classifyClaims(claims)
+                    Classify-->>Consumer: classifiedClaims
+
+                    Consumer->>Search: findEvidence(classifiedClaims)
+                    Search->>Repo: getAllowedSources()
+                    Repo->>DB: selectAllowedSources()
+                    DB-->>Repo: sourceRecords
+                    Repo-->>Search: allowedSources
+
+                    Search->>External: searchClaims(classifiedClaims, allowedSources)
+
+                    alt Внешний поисковый сервис недоступен
+                        External-->>Search: SearchError(code, message)
+                        Search->>Search: buildEmptyResult(warning)
+                    else Поиск выполнен успешно
+                        External-->>Search: evidenceItems
+                        Search->>Search: buildResult(evidenceItems)
+                    end
+
+                    Search-->>Consumer: evidenceResult
+                    Consumer->>Verify: verifyClaims(classifiedClaims, evidenceResult.items)
+
+                    opt Требуется получение содержимого найденных материалов
+                        Verify->>External: fetchEvidenceContent(evidenceUrls)
+                        External-->>Verify: sourceContent
+                    end
+
+                    Verify-->>Consumer: verificationResults
+                end
+
+                Consumer->>Report: generateReport(taskId, claims, verificationResults, warnings)
+                Report->>FS: saveTemporaryReport(taskId, reportContent)
+                FS-->>Report: reportPath
+                Report-->>Consumer: reportPath
+                Consumer->>Redis: storeTaskResult(taskId, reportPath, status="completed")
+                Redis-->>Consumer: resultStored
+            end
+
+        and Опрос состояния задачи
+            loop Пока задача находится в очереди или выполняется
+                UI->>VC: getAnalysisStatus(taskId)
+                VC->>App: getAnalysisStatus(taskId)
+                App->>Redis: getTaskStatus(taskId)
+                Redis-->>App: status
+                App-->>VC: AnalysisStatus(status)
+                VC-->>UI: AnalysisStatus(status)
+            end
+        end
+
+        alt Анализ завершён успешно
+            UI->>RC: getAnalysisReport(taskId)
+            RC->>Reports: getReport(taskId)
+            Reports->>Redis: getTaskResult(taskId)
+            Redis-->>Reports: reportPath
+            Reports->>FS: readReport(reportPath)
+            FS-->>Reports: reportContent
+            Reports-->>RC: Report(reportContent)
+            RC-->>UI: AnalysisReport(reportContent)
+            UI-->>User: displayReport(reportContent)
+            User->>UI: downloadReport()
+            UI-->>User: saveReportFile(reportContent)
+        else Анализ завершился с ошибкой
+            UI-->>User: showAnalysisError(status.error)
+        end
+    end
 ```
 
 ### 2.1. Описание последовательности взаимодействия
@@ -113,28 +230,30 @@ sequenceDiagram
 
 3. `AnalysisApplicationService` сохраняет исходное видео в File Storage и передаёт задачу компоненту `AnalysisTaskPublisher`. Он помещает задачу в Redis, после чего Backend API возвращает пользователю идентификатор задачи и сообщение о начале обработки.
 
-4. `AnalysisTaskConsumer` получает задачу из очереди Redis и передаёт видео компоненту `MediaProcessingService`. Он извлекает аудиодорожку из видео и сохраняет промежуточный аудиофайл в File Storage.
+4. `AnalysisTaskConsumer` получает задачу из Redis и передаёт видео компоненту `MediaProcessingService`. Он извлекает аудиодорожку из видео и сохраняет промежуточный аудиофайл в File Storage.
 
-5. `SpeechRecognitionService` преобразует аудио в текст. При успешном распознавании транскрипция передаётся компоненту `ClaimExtractionService`, который выделяет фактические утверждения. В случае ошибки распознавания задача получает статус ошибки.
+5. `SpeechRecognitionService` преобразует аудио в текст. При успешном распознавании транскрипция передаётся компоненту `ClaimExtractionService`, который выделяет фактические утверждения. В случае ошибки распознавания задача получает статус `failed`.
 
-6. Если утверждения найдены, `ClaimClassificationService` определяет их типы. Далее `EvidenceSearchService` обращается к `SourceRepository` для получения каталога разрешённых источников. `SourceRepository` выполняет запрос к PostgreSQL и возвращает записи из каталога источников.
+6. Если утверждения найдены, `ClaimClassificationService` определяет их типы. Далее `EvidenceSearchService` обращается к `SourceRepository` для получения каталога разрешённых источников. `SourceRepository` выполняет запрос к PostgreSQL и возвращает записи из каталога.
 
 7. `EvidenceSearchService` выполняет поиск материалов во внешних источниках, используя полученный каталог. Если поисковый сервис недоступен, обработка продолжается без найденных материалов, а соответствующее предупреждение передаётся дальше.
 
-8. `VerificationService` сопоставляет выделенные утверждения с найденными материалами и формирует результаты проверки. Если утверждения отсутствуют, проверка доказательств не выполняется, а отчёт формируется с соответствующим предупреждением.
+8. `VerificationService` сопоставляет утверждения с найденными материалами и формирует результаты проверки. При необходимости компонент получает дополнительное содержимое найденных страниц из внешних источников. Если материалы отсутствуют, результат проверки отражает недостаточность доказательств.
 
-9. `ReportGenerationService` формирует итоговый отчёт и сохраняет его во временном файловом хранилище. После этого `AnalysisTaskConsumer` записывает в Redis путь к отчёту и состояние задачи.
+9. Если фактические утверждения не найдены, этапы классификации, поиска и проверки пропускаются. Система сохраняет предупреждение об отсутствии утверждений и всё равно формирует отчёт.
 
-10. Пока задача выполняется, Web UI периодически запрашивает её состояние через `VideoController` и `AnalysisApplicationService`. Данные о состоянии извлекаются из Redis. После завершения обработки интерфейс запрашивает отчёт через `ReportController` и `ReportsService`. Отчёт извлекается из File Storage, возвращается в Web UI и отображается пользователю. Пользователь может сохранить его на своё устройство.
+10. `ReportGenerationService` формирует итоговый отчёт и сохраняет его во временном файловом хранилище. После этого `AnalysisTaskConsumer` записывает в Redis путь к отчёту и состояние задачи.
+
+11. Пока задача выполняется, Web UI периодически запрашивает её состояние через `VideoController` и `AnalysisApplicationService`. Данные о состоянии извлекаются из Redis. После завершения обработки интерфейс запрашивает отчёт через `ReportController` и `ReportsService`. Отчёт извлекается из File Storage, возвращается в Web UI и отображается пользователю. Пользователь может сохранить его на своё устройство.
 
 ### 2.2. Обработка альтернативных сценариев
 
-Диаграмма также предусматривает следующие альтернативные ситуации:
+Диаграмма предусматривает следующие альтернативные ситуации:
 
 - **Некорректное или недоступное видео.** Система возвращает ошибку проверки входных данных. Задача анализа не создаётся.
 - **Ошибка распознавания речи.** Задача получает статус `failed`, а пользователю отображается сообщение об ошибке.
 - **Отсутствие фактических утверждений.** Проверка доказательств не выполняется, но система формирует отчёт с предупреждением об отсутствии утверждений.
-- **Недоступность внешнего поискового сервиса.** Проверка выполняется без найденных материалов. В отчёте указывается, что доказательств недостаточно или поиск не был выполнен.
+- **Недоступность внешнего поискового сервиса.** Обработка продолжается без найденных материалов. В отчёте указывается, что доказательств недостаточно или поиск не был выполнен.
 
 Таким образом, диаграмма отражает полный цикл выполнения UC-01 [FR-01], включая взаимодействие основных компонентов системы, передачу данных между ними, получение результата и обработку альтернативных сценариев.
 
