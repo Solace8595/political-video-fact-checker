@@ -1,90 +1,102 @@
-# Лабораторная работа №3. Принципы проектирования на уровне методов и классов
+# Лабораторная работа №3. Использование принципов проектирования на уровне методов и классов
 
 ## Титульный блок
 
 | Поле | Значение |
 |---|---|
-| **Учащийся** | Мурзина Мария Александровна |
-| **Группа** | РИС-23-3 |
-| **Вариант** | Система автоматической верификации фактов политических выступлений |
-| **Ссылка на работу №1** | https://github.com/Solace8595/political-video-fact-checker/tree/main/Lab%20Work%20№1 |
-| **Ссылка на работу №2** | https://github.com/Solace8595/political-video-fact-checker/tree/main/Lab%20Work%20№2 |
-| **Хранилище** | https://github.com/Solace8595/political-video-fact-checker |
-| **Выбранный вариант использования** | ВИ-01 — Автоматическая проверка фактических утверждений в загруженном видео |
+| Учащийся | Мурзина Мария Александровна |
+| Группа | РИС-23-3 |
+| Вариант | Система автоматической верификации фактов политических выступлений |
+| Ссылка на работу №1 | https://github.com/Solace8595/political-video-fact-checker/tree/main/Lab%20Work%20№1 |
+| Ссылка на работу №2 | https://github.com/Solace8595/political-video-fact-checker/tree/main/Lab%20Work%20№2 |
+| Репозиторий | https://github.com/Solace8595/political-video-fact-checker |
+| Выбранный вариант использования | UC-01 [FR-01] — «Загрузка и анализ видеоматериала» |
 
 **Тема:** Использование принципов проектирования на уровне методов и классов.
 
-**Цель:** Получить опыт использования принципов KISS, YAGNI, DRY, SOLID и других.
+**Цель:** Получить опыт проектирования и реализации модулей с использованием принципов KISS, YAGNI, DRY, SOLID и других.
 
-> Примечание. На момент подготовки работы программная реализация проекта ещё не создана. Поэтому приведённые ниже структуры, диаграммы и фрагменты кода представляют проектируемый вариант реализации, а не описание уже существующих файлов и классов. Пути к файлам указаны как предлагаемые.
-
----
+> **Статус реализации.** На момент подготовки отчёта программный продукт ещё не реализован. Поэтому диаграммы и код ниже описывают проектируемую реализацию UC-01. Приведённые фрагменты кода являются основой для будущих файлов проекта, а не свидетельством уже работающего приложения. Перед сдачей практической части их необходимо перенести в проект, дополнить недостающими реализациями и проверить запуск.
 
 ## Краткое описание выбранного варианта использования
 
-Для детализации выбран вариант использования ВИ-01 «Автоматическая проверка фактических утверждений в загруженном видео». Пользователь загружает видео или передаёт ссылку, после чего система автоматически извлекает аудио, распознаёт речь, выделяет и классифицирует фактические утверждения, ищет материалы в разрешённых источниках и определяет статус проверки. После завершения анализа система формирует временный отчёт и предоставляет его пользователю для просмотра или скачивания. В сценарии участвуют веб-интерфейс, Backend API, Redis, Processing Worker, PostgreSQL с каталогом источников, файловое хранилище и внешние информационные ресурсы.
+Для работы выбран вариант использования **UC-01 [FR-01] «Загрузка и анализ видеоматериала»**, уже описанный в лабораторной работе №1. Пользователь загружает видео с локального устройства или передаёт ссылку. Система проверяет входные данные, сохраняет исходный материал, запускает фоновую обработку, извлекает аудио, распознаёт речь, выделяет и классифицирует фактические утверждения, ищет сведения в разрешённых источниках и сопоставляет найденные материалы с утверждениями. По завершении система автоматически формирует отчёт, который пользователь может просмотреть или скачать.
 
----
+Основной поток соответствует UC-01 из ЛР1. Альтернативные сценарии включают некорректный или недоступный видеоматериал, ошибку распознавания речи, отсутствие фактических утверждений и недостаточность доказательств.
 
 ## Оглавление
 
-1. [Диаграмма контейнеров](#1-диаграмма-контейнеров)
-2. [Диаграмма компонентов](#2-диаграмма-компонентов)
-3. [Диаграмма последовательности](#3-диаграмма-последовательности)
-4. [Модель базы данных](#4-модель-базы-данных)
-5. [Применение основных принципов разработки](#5-применение-основных-принципов-разработки)
-6. [Дополнительные принципы разработки](#6-дополнительные-принципы-разработки)
+1. Диаграммы модели C4
+2. Диаграмма последовательности
+3. Модель базы данных (ERD)
+4. Реализация сквозного сценария и применение KISS, YAGNI, DRY, SOLID
+5. Дополнительные принципы: BDUF, SoC, MVP, PoC
+6. Заключение
 
 ---
 
-## 1. Диаграмма контейнеров
+## 1. Диаграммы модели C4
 
-В качестве основы используется диаграмма контейнеров C4-L2 из лабораторной работы №2. На ней показаны веб-интерфейс, Backend API, Processing Worker, Redis, PostgreSQL, локальное файловое хранилище и разрешённые внешние информационные источники.
+В этом разделе используются диаграммы контейнеров и компонентов из лабораторной работы №2. На диаграмме контейнеров необходимо визуально выделить контейнер **Processing Worker**. На диаграмме компонентов необходимо выделить компоненты, для которых в разделе 4 приводятся проектируемые фрагменты кода.
 
-![Диаграмма контейнеров](./docs/c4/02-containers.png)
+### 1.1. Диаграмма контейнеров
 
-**Детализируемый контейнер:** Processing Worker. Он выбран потому, что в нём выполняется основная предметная логика системы: обработка видео, распознавание речи, выделение и классификация утверждений, поиск материалов, проверка и формирование отчёта.
+Вставить актуальную диаграмму C4-L2 из ЛР2:
+
+`docs/c4/02-containers.png`
+
+**Детализируемый контейнер — Processing Worker.** Он выбран потому, что в нём выполняется основная последовательность обработки видеоматериала: извлечение аудио, распознавание речи, выделение и классификация утверждений, поиск материалов, проверка и формирование отчёта.
+
+Архитектурные решения сохраняются такими же, как в ЛР2:
+- Web UI — веб-интерфейс на React и TypeScript;
+- Backend API — API на Python и FastAPI;
+- Processing Worker — фоновая обработка на Python и Celery;
+- Redis — брокер задач Celery и хранилище результата/состояния фоновой задачи;
+- PostgreSQL — каталог разрешённых информационных источников;
+- локальное файловое хранилище — исходное видео, промежуточное аудио и временный отчёт;
+- внешние информационные ресурсы — источники, к которым выполняются поисковые запросы.
+
+PostgreSQL в фактической архитектуре содержит только каталог источников. Транскрипция, утверждения, результаты поиска и отчёт не сохраняются в PostgreSQL.
+
+### 1.2. Диаграмма компонентов
+
+Вставить актуальную диаграмму компонентов контейнера Processing Worker из ЛР2:
+
+`docs/c4/04-components-worker.png`
+
+На диаграмме должны быть явно выделены следующие компоненты, которые рассматриваются в программном примере:
+
+| Компонент C4 | Назначение | Связанные требования ЛР1 | Проектируемый модуль |
+|---|---|---|---|
+| `AnalysisTaskConsumer` | Получает задачу анализа и запускает конвейер | FR-01–FR-12 | `src/worker/tasks.py` |
+| `MediaProcessingService` | Проверяет/обрабатывает медиа и извлекает аудио | FR-02, FR-03 | `src/worker/services/media_processing.py` |
+| `SpeechRecognitionService` | Преобразует аудио в текст | FR-04 | `src/worker/services/speech_recognition.py` |
+| `ClaimExtractionService` | Выделяет фактические утверждения | FR-05 | `src/worker/services/claim_extraction.py` |
+| `ClaimClassificationService` | Классифицирует утверждения | FR-06 | `src/worker/services/claim_classification.py` |
+| `EvidenceSearchService` | Ищет материалы в разрешённых источниках | FR-07 | `src/worker/services/evidence_search.py` |
+| `SourceRepository` | Читает каталог разрешённых источников из PostgreSQL | FR-08 | `src/worker/repositories/source_repository.py` |
+| `VerificationService` | Сопоставляет утверждения с материалами и определяет статус | FR-09, FR-10 | `src/worker/services/verification.py` |
+| `ReportGenerationService` | Формирует временный итоговый отчёт | FR-12 | `src/worker/services/report_generation.py` |
+
+`FR-11` реализуется на уровне представления результата: сведения об обосновании и использованных источниках включаются в отчёт компонентами проверки и формирования отчёта, а Backend API и Web UI обеспечивают их выдачу и просмотр. `FR-13` выполняется разработчиком непосредственно через СУБД, без отдельного веб-интерфейса управления каталогом. `FR-14` обеспечивается выдачей сформированного отчёта для просмотра или скачивания.
 
 ---
 
-## 2. Диаграмма компонентов
+## 2. Диаграмма последовательности
 
-На диаграмме детализируется контейнер Processing Worker. Компоненты расположены в порядке выполнения конвейера обработки. Дополнительно показаны взаимодействия с Redis, файловым хранилищем, PostgreSQL и внешними информационными источниками.
+Диаграмма описывает UC-01 [FR-01] «Загрузка и анализ видеоматериала». В ней используются реальные контейнеры и компоненты, указанные в C4-модели. Для каждого вызова приведено имя метода или API-операции с параметрами. Ответы показаны обратными стрелками. Альтернативная ветвь `alt` обрабатывает некорректный видеоматериал.
 
-![Диаграмма компонентов](./docs/c4/04-components-worker.png)
-
-| № | Компонент | Роль | Функциональное требование | Предлагаемый файл |
-|---|---|---|---|---|
-| 1 | `AnalysisTaskConsumer` | Получатель фоновых задач | Запуск конвейера обработки | `src/worker/tasks.py` |
-| 2 | `MediaProcessingService` | Сервис обработки медиа | FR-01, FR-02, FR-03 | `src/worker/services/media_processing.py` |
-| 3 | `SpeechRecognitionService` | Сервис распознавания речи | FR-04 | `src/worker/services/speech_recognition.py` |
-| 4 | `ClaimExtractionService` | Сервис выделения утверждений | FR-05 | `src/worker/services/claim_extraction.py` |
-| 5 | `ClaimClassificationService` | Сервис классификации утверждений | FR-06 | `src/worker/services/claim_classification.py` |
-| 6 | `EvidenceSearchService` | Сервис поиска доказательств | FR-07 | `src/worker/services/evidence_search.py` |
-| 7 | `SourceRepository` | Репозиторий каталога источников | FR-08 | `src/worker/repositories/source_repository.py` |
-| 8 | `VerificationService` | Сервис проверки утверждений | FR-09, FR-10, FR-11 | `src/worker/services/verification.py` |
-| 9 | `ReportGenerationService` | Сервис формирования отчёта | FR-12 | `src/worker/services/report_generation.py` |
-
-`AnalysisTaskConsumer` получает задачу из Redis и запускает последовательную обработку. `SourceRepository` читает из PostgreSQL только каталог разрешённых источников. Транскрипции, утверждения, найденные материалы и результаты проверки передаются между компонентами в памяти в рамках текущей задачи и не записываются в PostgreSQL как постоянные данные. Готовый отчёт сохраняется во временный файл в локальном файловом хранилище.
-
----
-
-## 3. Диаграмма последовательности
-
-Диаграмма описывает вариант использования ВИ-01 — автоматическую проверку фактических утверждений в загруженном видео. Она показывает взаимодействие пользователя, веб-интерфейса, Backend API, Redis, Processing Worker, его сервисов, хранилищ и внешних источников.
-
-![Диаграмма последовательности](./docs/sequence.png)
-
-### Пример диаграммы в Mermaid
+Исходный текст диаграммы: `docs/sequence.mmd`.
 
 ```mermaid
 sequenceDiagram
+    autonumber
     actor User as Пользователь
-    participant UI as Веб-интерфейс
+    participant UI as Web UI
     participant API as Backend API
-    participant FS as Файловое хранилище
+    participant FS as File Storage
     participant Redis as Redis
-    participant Worker as Processing Worker
+    participant Consumer as AnalysisTaskConsumer
     participant Media as MediaProcessingService
     participant ASR as SpeechRecognitionService
     participant Extract as ClaimExtractionService
@@ -92,93 +104,190 @@ sequenceDiagram
     participant Search as EvidenceSearchService
     participant Repo as SourceRepository
     participant DB as PostgreSQL
-    participant Sources as Разрешённые источники
+    participant External as Разрешённые внешние источники
     participant Verify as VerificationService
     participant Report as ReportGenerationService
 
-    User->>UI: Загружает видео или передаёт ссылку
-    UI->>API: POST /videos
-    API->>API: Проверяет входные параметры
-    alt Видео не прошло проверку
-        API-->>UI: Ошибка формата, размера или доступности
-        UI-->>User: Показывает сообщение об ошибке
+    User->>UI: selectVideo(file) / submitVideoUrl(url)
+    UI->>API: createAnalysis(file, videoUrl)
+    API->>API: validateVideo(file, videoUrl)
+    alt Видео некорректно или недоступно
+        API-->>UI: ValidationError(code, message)
+        UI-->>User: showError(message)
     else Видео прошло проверку
-        API->>FS: Сохраняет исходное видео
-        API->>Redis: Публикует задачу анализа
-        API-->>UI: Возвращает идентификатор задачи
-        UI-->>User: Показывает состояние обработки
-        Redis-->>Worker: Передаёт задачу
-        Worker->>Media: Запускает обработку
-        Media->>FS: Читает исходное видео
-        Media->>Media: Извлекает аудио
-        Media->>FS: Сохраняет временное аудио
-        Media-->>ASR: Передаёт аудио
-        ASR-->>Extract: Передаёт транскрипцию
-        Extract-->>Classify: Передаёт утверждения
-        Classify-->>Search: Передаёт классифицированные утверждения
-        Search->>Repo: Запрашивает каталог источников
-        Repo->>DB: Читает разрешённые источники
-        DB-->>Repo: Возвращает каталог
-        Repo-->>Search: Передаёт каталог
-        Search->>Sources: Ищет материалы по утверждениям
-        Sources-->>Search: Возвращает найденные материалы
-        Search-->>Verify: Передаёт материалы и контекст
-        Verify->>Verify: Сопоставляет утверждения и доказательства
-        Verify-->>Report: Передаёт результаты проверки
-        Report->>FS: Сохраняет временный отчёт
-        Worker->>Redis: Обновляет статус задачи
-        User->>UI: Запрашивает результат
-        UI->>API: GET /tasks/{id}
-        API->>Redis: Получает статус задачи
-        Redis-->>API: Статус и ссылка на результат
-        API->>FS: Получает готовый отчёт
-        FS-->>API: Возвращает файл отчёта
-        API-->>UI: Передаёт отчёт
-        UI-->>User: Отображает отчёт и предлагает скачать
+        API->>FS: saveVideo(file, videoUrl)
+        FS-->>API: videoPath
+        API->>Redis: enqueueAnalysis(videoPath)
+        Redis-->>API: taskId
+        API-->>UI: AnalysisAccepted(taskId)
+        UI-->>User: showProcessing(taskId)
+
+        Redis->>Consumer: receiveTask(taskId, videoPath)
+        Consumer->>Media: prepareAudio(videoPath)
+        Media->>FS: readVideo(videoPath)
+        FS-->>Media: videoBytes
+        Media->>Media: extractAudio(videoBytes)
+        Media->>FS: saveAudio(audioBytes)
+        FS-->>Media: audioPath
+        Media-->>Consumer: AudioPrepared(audioPath)
+
+        Consumer->>ASR: transcribe(audioPath, language="ru")
+        ASR-->>Consumer: Transcript(text, segments)
+
+        Consumer->>Extract: extractClaims(transcript)
+        Extract-->>Consumer: claims
+
+        Consumer->>Classify: classifyClaims(claims)
+        Classify-->>Consumer: classifiedClaims
+
+        Consumer->>Search: findEvidence(classifiedClaims)
+        Search->>Repo: getAllowedSources()
+        Repo->>DB: selectAllowedSources()
+        DB-->>Repo: sourceRecords
+        Repo-->>Search: allowedSources
+        Search->>External: searchClaims(classifiedClaims, allowedSources)
+        External-->>Search: evidenceItems
+        Search-->>Consumer: evidenceItems
+
+        Consumer->>Verify: verifyClaims(classifiedClaims, evidenceItems)
+        Verify-->>Consumer: verificationResults
+
+        Consumer->>Report: generateReport(taskId, verificationResults)
+        Report->>FS: saveTemporaryReport(taskId, reportContent)
+        FS-->>Report: reportPath
+        Report-->>Consumer: reportPath
+        Consumer->>Redis: storeTaskResult(taskId, reportPath, status="completed")
+        Redis-->>Consumer: resultStored
+
+        loop Пока задача не завершена
+            UI->>API: getAnalysisStatus(taskId)
+            API->>Redis: getTaskStatus(taskId)
+            Redis-->>API: status
+            API-->>UI: AnalysisStatus(status)
+        end
+        UI->>API: getAnalysisReport(taskId)
+        API->>Redis: getTaskResult(taskId)
+        Redis-->>API: reportPath
+        API->>FS: readReport(reportPath)
+        FS-->>API: reportContent
+        API-->>UI: AnalysisReport(reportContent)
+        UI-->>User: displayReport(reportContent)
+        User->>UI: downloadReport()
+        UI-->>User: reportFile
     end
 ```
 
-**Пояснения к сценарию:**
+### 2.1. Пояснение к диаграмме
 
-1. Пользователь передаёт видео через веб-интерфейс. Backend API проверяет формат, размер и доступность материала. Если проверка не пройдена, пользователь получает сообщение об ошибке, а задача анализа не создаётся.
-2. Если видео корректно, API сохраняет его в файловом хранилище и публикует задачу в Redis. Processing Worker получает задачу и последовательно запускает этапы обработки.
-3. После распознавания речи система выделяет и классифицирует утверждения. Затем `EvidenceSearchService` получает каталог разрешённых источников из PostgreSQL и ищет в них материалы, относящиеся к утверждениям.
-4. `VerificationService` сопоставляет утверждения с найденными сведениями и определяет статусы проверки. `ReportGenerationService` автоматически формирует итоговый отчёт и сохраняет его во временный файл.
-5. После завершения обработки Backend API получает готовый отчёт из файлового хранилища и передаёт его веб-интерфейсу. Пользователь может просмотреть или скачать отчёт. Отдельная команда на формирование отчёта не требуется.
+1. Пользователь выбирает локальный видеофайл или указывает ссылку. Web UI передаёт данные в Backend API методом `createAnalysis(file, videoUrl)`.
+2. Backend API проверяет входные параметры. Если видео не прошло проверку, API возвращает ошибку, а интерфейс показывает её пользователю. Задача в очередь не отправляется.
+3. Если видео корректно, API сохраняет его в File Storage, публикует фоновую задачу в Redis и возвращает идентификатор задачи.
+4. `AnalysisTaskConsumer` получает задачу и вызывает `MediaProcessingService`, который читает видео, извлекает аудио и сохраняет промежуточный аудиофайл.
+5. `SpeechRecognitionService` преобразует аудио в текст. Далее `ClaimExtractionService` выделяет фактические утверждения, а `ClaimClassificationService` определяет их типы.
+6. `EvidenceSearchService` запрашивает у `SourceRepository` каталог разрешённых источников. Репозиторий читает записи из PostgreSQL. Поиск выполняется только в пределах полученного каталога.
+7. `VerificationService` сопоставляет утверждения и найденные материалы и формирует статусы проверки с обоснованиями.
+8. `ReportGenerationService` формирует отчёт и сохраняет его во временном файловом хранилище. `AnalysisTaskConsumer` записывает результат и состояние задачи в Redis.
+9. Web UI периодически запрашивает состояние задачи у Backend API. После завершения пользователь запрашивает отчёт; API получает путь к нему из Redis, читает файл из File Storage и возвращает содержимое интерфейсу.
+
+**Примечание об ошибках:** кроме показанной альтернативы некорректного видео, при реализации необходимо обработать ошибку распознавания речи, отсутствие выделенных утверждений и недоступность внешнего поискового сервиса. В этих случаях задача должна завершаться контролируемым статусом ошибки или неполного результата, а пользователь должен получать понятное сообщение.
 
 ---
 
-## 4. Модель базы данных
+## 3. Модель базы данных (ERD)
 
-В соответствии с архитектурой проекта PostgreSQL используется только для хранения каталога разрешённых информационных источников. Данные конкретных запусков анализа — транскрипции, утверждения, доказательства, статусы и отчёты — не сохраняются в реляционной базе данных.
+В проекте следует различать **фактическую структуру PostgreSQL, принятую в архитектуре ЛР2**, и **расширенную учебную ER-модель**, подготовленную для выполнения требования ЛР3 о пяти сущностях.
 
-![Модель базы данных](./docs/db-classes.png)
+### 3.1. Фактически используемая база данных
 
-### ER-диаграмма
+В реальной архитектуре PostgreSQL содержит одну таблицу `INFORMATION_SOURCE`. Она хранит каталог разрешённых информационных источников. Разработчик управляет записями непосредственно средствами СУБД.
+
+| Поле | Тип данных | Ограничения |
+|---|---|---|
+| `id` | `INTEGER` | PK, NOT NULL |
+| `name` | `VARCHAR(255)` | NOT NULL |
+| `url` | `TEXT` | NOT NULL, UNIQUE |
+| `country` | `VARCHAR(100)` | NOT NULL |
+| `language` | `VARCHAR(50)` | NOT NULL |
+| `reliability_score` | `NUMERIC(3,2)` | NOT NULL |
+
+Эта таблица является частью фактической архитектуры приложения. Транскрипции, утверждения, результаты проверки и отчёты в ней не хранятся.
+
+### 3.2. Дополнительная логическая ER-модель из пяти сущностей
+
+Для выполнения учебного требования о минимуме пяти сущностей разработана отдельная логическая модель данных. Она показывает, как могла бы выглядеть реляционная структура, если бы в будущем система стала сохранять историю анализов и результаты проверки. **Эта модель не является текущей схемой PostgreSQL и не должна трактоваться как уже реализованная часть приложения.**
+
+Исходный текст: `docs/erd.mmd`.
 
 ```mermaid
 erDiagram
+    VIDEO ||--o{ ANALYSIS : "имеет"
+    ANALYSIS ||--o{ CLAIM : "содержит"
+    CLAIM ||--o{ EVIDENCE : "подтверждается"
+    INFORMATION_SOURCE ||--o{ EVIDENCE : "публикует"
+
+    VIDEO {
+        BIGINT id PK "NOT NULL"
+        VARCHAR original_name "NOT NULL"
+        TEXT source_url "NULL, UNIQUE"
+        VARCHAR media_format "NOT NULL"
+        TIMESTAMP uploaded_at "NOT NULL"
+    }
+
+    ANALYSIS {
+        BIGINT id PK "NOT NULL"
+        BIGINT video_id FK "NOT NULL"
+        VARCHAR status "NOT NULL"
+        TIMESTAMP started_at "NOT NULL"
+        TIMESTAMP completed_at "NULL"
+    }
+
+    CLAIM {
+        BIGINT id PK "NOT NULL"
+        BIGINT analysis_id FK "NOT NULL"
+        TEXT claim_text "NOT NULL"
+        VARCHAR claim_type "NOT NULL"
+        VARCHAR verification_status "NOT NULL"
+    }
+
     INFORMATION_SOURCE {
-        int id PK
-        string name
-        string url
-        string country
-        string language
-        float reliability_score
+        BIGINT id PK "NOT NULL"
+        VARCHAR name "NOT NULL"
+        TEXT url "NOT NULL, UNIQUE"
+        VARCHAR country "NOT NULL"
+        VARCHAR language "NOT NULL"
+        NUMERIC reliability_score "NOT NULL"
+    }
+
+    EVIDENCE {
+        BIGINT id PK "NOT NULL"
+        BIGINT claim_id FK "NOT NULL"
+        BIGINT source_id FK "NOT NULL"
+        TEXT evidence_url "NOT NULL"
+        TEXT excerpt "NULL"
+        VARCHAR evidence_polarity "NOT NULL"
     }
 ```
 
-**Пояснения:**
+**Пояснение связей и кратностей:**
 
-В модели предусмотрена одна сущность `INFORMATION_SOURCE`, содержащая наименование источника, URL, страну, язык и оценку надёжности. Отдельные таблицы пользователей, видеоматериалов и результатов анализа не создаются, поскольку система не предусматривает личные кабинеты и постоянное хранение истории проверок. Разработчик добавляет, изменяет и удаляет записи каталога непосредственно средствами СУБД. Поэтому на текущем этапе модель состоит из одной таблицы без связей с другими сущностями.
+- `VIDEO 1 — 0..* ANALYSIS`: один видеоматериал может иметь ноль или несколько запусков анализа; каждый запуск анализа относится к одному видео.
+- `ANALYSIS 1 — 0..* CLAIM`: один анализ может не выявить утверждений или выявить несколько; каждое утверждение относится к одному анализу.
+- `CLAIM 1 — 0..* EVIDENCE`: для утверждения может быть найдено ноль или несколько материалов; каждый материал в данной модели связан с одним утверждением.
+- `INFORMATION_SOURCE 1 — 0..* EVIDENCE`: один источник может предоставить ноль или несколько материалов; каждый материал связан с одним источником.
+
+Связь между `CLAIM` и `INFORMATION_SOURCE` фактически является связью многие-ко-многим, реализованной через промежуточную сущность `EVIDENCE`. В расширенной модели поля `source_url` у `VIDEO` допускают отсутствие значения, поскольку видео может быть загружено с устройства, а не получено по ссылке. Уникальность `source_url` относится только к непустым значениям и при реализации должна быть задана соответствующим ограничением БД.
+
+**Обоснование двух моделей.** Фактическая база проекта остаётся небольшой и соответствует архитектуре ЛР2: PostgreSQL используется только для каталога разрешённых источников. Дополнительная ER-модель демонстрирует возможное расширение системы при появлении требования хранить историю анализов, утверждения и доказательства; для текущей версии её таблицы создавать не требуется.
 
 ---
 
-## 5. Применение основных принципов разработки
+## 4. Реализация сквозного сценария и применение принципов KISS, YAGNI, DRY, SOLID
 
-Ниже приведены проектируемые примеры кода. Они иллюстрируют, как принципы могут быть применены при реализации системы.
+В качестве сквозного среза рассматривается UC-01: принять видео, поставить задачу в очередь, обработать видео в Worker, получить источники из PostgreSQL, проверить утверждения и вернуть временный отчёт пользователю.
 
-### 5.1 KISS — «делай проще»
+Ниже показаны проектируемые фрагменты кода на Python. Они иллюстрируют взаимодействие слоёв и применение принципов. Для полноценного запуска необходимо добавить конкретные адаптеры Celery, SQLAlchemy, FFmpeg, faster-whisper и внешнего поиска, а также конфигурацию приложения.
+
+### 4.1. KISS — Keep It Simple
 
 **Где:** `src/worker/services/media_processing.py`.
 
@@ -192,6 +301,7 @@ def extract_audio(video_path: Path, audio_path: Path) -> None:
     subprocess.run(
         [
             "ffmpeg",
+            "-y",
             "-i", str(video_path),
             "-vn",
             "-acodec", "pcm_s16le",
@@ -202,64 +312,71 @@ def extract_audio(video_path: Path, audio_path: Path) -> None:
     )
 ```
 
-**Что даёт:** Метод выполняет одну понятную операцию — извлекает аудио из видео. Для этой задачи не создаётся дополнительная сложная система преобразований и абстракций.
+**Что даёт:** метод выполняет одну понятную операцию и использует FFmpeg напрямую. Для базового сценария не вводится дополнительный слой абстракций, который не приносит практической пользы. В рабочей реализации перед вызовом необходимо проверять, что `video_path` указывает на файл, сохранённый приложением, а пути формируются сервером, а не принимаются как произвольные команды от пользователя.
 
-### 5.2 YAGNI — «не понадобится — не делай»
+### 4.2. YAGNI — You Aren’t Gonna Need It
 
-**Где:** архитектурное решение для хранения результатов анализа.
+**Где:** решение не создавать постоянную историю анализов в текущей версии.
 
 ```python
 from pathlib import Path
 
 
-def save_temporary_report(report_content: str, report_path: Path) -> Path:
-    """Сохраняет отчёт как временный файл, не создавая запись в БД."""
-    report_path.write_text(report_content, encoding="utf-8")
+def save_temporary_report(report_path: Path, content: str) -> Path:
+    """Сохраняет сформированный отчёт во временное файловое хранилище."""
+    report_path.write_text(content, encoding="utf-8")
     return report_path
 ```
 
-**Что даёт:** В проект не добавляются личные кабинеты, история анализов и таблицы для хранения транскрипций и результатов, поскольку эти функции не входят в текущие требования. Это уменьшает объём разработки и сопровождения.
+**Что даёт:** текущие требования не предусматривают личные кабинеты и историю проверок. Поэтому не создаются таблицы для пользователей, транскрипций, утверждений и отчётов в фактической PostgreSQL. Это сокращает объём первой версии. Временные файлы должны удаляться по установленному сроку хранения.
 
-### 5.3 DRY — «не повторяйся»
+### 4.3. DRY — Don’t Repeat Yourself
 
-**Где:** `src/worker/services/source_validation.py`.
+**Где:** `src/worker/validation.py`.
 
 ```python
-ALLOWED_SCHEMES = {"https"}
+from pathlib import Path
 
 
-def validate_source_url(url: str) -> bool:
-    """Проверяет, что адрес использует HTTPS."""
-    from urllib.parse import urlparse
+SUPPORTED_VIDEO_SUFFIXES = {".mp4", ".mov", ".mkv"}
 
-    parsed = urlparse(url)
-    return parsed.scheme in ALLOWED_SCHEMES and bool(parsed.netloc)
+
+def validate_video_file(path: Path, max_size_bytes: int) -> None:
+    """Единая проверка существования, формата и размера видео."""
+    if not path.is_file():
+        raise ValueError("Видеофайл не найден")
+
+    if path.suffix.lower() not in SUPPORTED_VIDEO_SUFFIXES:
+        raise ValueError("Формат видео не поддерживается")
+
+    if path.stat().st_size > max_size_bytes:
+        raise ValueError("Размер видео превышает допустимый")
 ```
 
-**Что даёт:** Проверка URL вынесена в одну функцию. Если правило проверки изменится, его достаточно будет исправить в одном месте, а затем использовать эту функцию при работе с каталогом и внешними источниками.
+**Что даёт:** правила проверки видео находятся в одном месте и могут повторно использоваться при обработке загруженных файлов. Если список форматов или ограничение размера изменится, не потребуется исправлять одинаковые проверки в нескольких компонентах.
 
-### 5.4 SRP — принцип единственной ответственности
+### 4.4. SRP — Single Responsibility Principle
 
-**Где:** `src/worker/services/claim_extraction.py`, `src/worker/services/claim_classification.py`.
+**Где:** `src/worker/services/claim_extraction.py` и `src/worker/services/claim_classification.py`.
 
 ```python
 class ClaimExtractionService:
     def extract(self, transcript: str) -> list[str]:
         """Выделяет фактические утверждения из транскрипции."""
-        # Здесь будет вызов выбранной NLP-модели.
+        # Здесь вызывается выбранная NLP-модель.
         raise NotImplementedError
 
 
 class ClaimClassificationService:
     def classify(self, claims: list[str]) -> list[dict]:
-        """Классифицирует уже выделенные утверждения."""
-        # Здесь будет классификация по заданным типам.
+        """Определяет тип каждого выделенного утверждения."""
+        # Здесь выполняется классификация утверждений.
         raise NotImplementedError
 ```
 
-**Что даёт:** Выделение утверждений и их классификация разделены на два компонента. Изменение алгоритма классификации не требует изменения логики извлечения утверждений.
+**Что даёт:** извлечение утверждений и определение их типов — разные обязанности. Изменение модели классификации не требует переписывать алгоритм извлечения утверждений.
 
-### 5.5 OCP — принцип открытости/закрытости
+### 4.5. OCP — Open/Closed Principle
 
 **Где:** `src/worker/classifiers/base.py`.
 
@@ -270,37 +387,42 @@ from abc import ABC, abstractmethod
 class ClaimClassifier(ABC):
     @abstractmethod
     def classify(self, claim: str) -> str:
-        """Возвращает тип утверждения."""
+        """Возвращает категорию фактического утверждения."""
         raise NotImplementedError
 
 
 class RuleBasedClassifier(ClaimClassifier):
     def classify(self, claim: str) -> str:
-        # Демонстрационная реализация.
-        return "factual"
+        # Упрощённый пример реализации.
+        if any(char.isdigit() for char in claim):
+            return "quantitative"
+        return "event"
 ```
 
-**Что даёт:** Общий контракт позволяет добавлять новые способы классификации, не изменяя код компонентов, которые используют классификатор. Например, позднее можно добавить классификатор на основе ML-модели.
+**Что даёт:** новые способы классификации можно добавлять отдельными реализациями `ClaimClassifier`, не изменяя код, который использует этот контракт. Например, позднее можно добавить классификатор на основе ML-модели.
 
-### 5.6 LSP — принцип подстановки Барбары Лисков
+### 4.6. LSP — Liskov Substitution Principle
 
 **Где:** `src/worker/classifiers/base.py`.
 
 ```python
-def get_claim_type(classifier: ClaimClassifier, claim: str) -> str:
-    return classifier.classify(claim)
-
-
 class KeywordClassifier(ClaimClassifier):
     def classify(self, claim: str) -> str:
-        if "процент" in claim.lower():
+        if any(char.isdigit() for char in claim):
             return "quantitative"
-        return "factual"
+        return "event"
+
+
+def classify_claim(
+    classifier: ClaimClassifier,
+    claim: str,
+) -> str:
+    return classifier.classify(claim)
 ```
 
-**Что даёт:** Любая реализация `ClaimClassifier` может использоваться там, где ожидается базовый тип. Реализации должны сохранять общий контракт: принимать текст утверждения и возвращать строковый тип, не меняя ожидаемую семантику метода.
+**Что даёт:** `KeywordClassifier` можно передать в `classify_claim` вместо любого другого объекта, реализующего `ClaimClassifier`. Реализация соблюдает общий контракт: принимает текст утверждения и возвращает строковую категорию. Подстановка не должна менять ожидаемое поведение вызывающего кода.
 
-### 5.7 ISP — принцип разделения интерфейсов
+### 4.7. ISP — Interface Segregation Principle
 
 **Где:** `src/worker/interfaces/storage.py`.
 
@@ -309,19 +431,19 @@ from pathlib import Path
 from typing import Protocol
 
 
-class VideoReader(Protocol):
-    def read_video(self, video_id: str) -> Path:
+class VideoStorage(Protocol):
+    def get_video(self, video_id: str) -> Path:
         ...
 
 
-class ReportWriter(Protocol):
-    def save_report(self, content: str) -> Path:
-        ...
+class ReportStorage(Protocol):
+    def save_report(self, task_id: str, content: str) -> Path:
+        def_unused = None
 ```
 
-**Что даёт:** Компоненту, которому требуется только чтение видео, не нужно зависеть от операций сохранения отчётов. Разделённые интерфейсы уменьшают ненужные зависимости между компонентами.
+**Что даёт:** компоненту, которому требуется только получить видео, не нужно зависеть от операций сохранения отчёта. Разделение контрактов позволяет предоставлять каждому компоненту только необходимые ему операции.
 
-### 5.8 DIP — принцип инверсии зависимостей
+### 4.8. DIP — Dependency Inversion Principle
 
 **Где:** `src/worker/services/evidence_search.py`.
 
@@ -336,52 +458,112 @@ class SourceRepository(Protocol):
 
 class EvidenceSearchService:
     def __init__(self, source_repository: SourceRepository):
-        self.source_repository = source_repository
+        self._source_repository = source_repository
 
     def get_sources_for_search(self) -> list[dict]:
-        return self.source_repository.get_allowed_sources()
+        return self._source_repository.get_allowed_sources()
 ```
 
-**Что даёт:** Сервис поиска зависит от абстракции репозитория, а не от конкретной реализации PostgreSQL или SQLAlchemy. Это упрощает тестирование и позволяет заменить способ доступа к каталогу без изменения бизнес-логики поиска.
+**Что даёт:** логика поиска зависит от абстракции `SourceRepository`, а не от конкретного подключения к PostgreSQL. Реальную реализацию репозитория можно заменить тестовой заглушкой, не изменяя `EvidenceSearchService`.
+
+### 4.9. Сквозной пример взаимодействия слоёв
+
+Следующий упрощённый пример показывает, как Backend API передаёт задачу Worker, а Worker использует сервисы предметной области. Конкретные адаптеры и интеграции должны быть добавлены при реализации.
+
+```python
+# Backend API: src/api/services/analysis_service.py
+
+class AnalysisService:
+    def __init__(self, video_storage, task_publisher):
+        self.video_storage = video_storage
+        self.task_publisher = task_publisher
+
+    def create_analysis(self, uploaded_file) -> str:
+        video_path = self.video_storage.save_video(uploaded_file)
+        return self.task_publisher.publish(video_path)
+```
+
+```python
+# Worker: src/worker/services/analysis_pipeline.py
+
+class AnalysisPipeline:
+    def __init__(
+        self,
+        media_service,
+        speech_service,
+        extraction_service,
+        classification_service,
+        search_service,
+        verification_service,
+        report_service,
+    ):
+        self.media_service = media_service
+        self.speech_service = speech_service
+        self.extraction_service = extraction_service
+        self.classification_service = classification_service
+        self.search_service = search_service
+        self.verification_service = verification_service
+        self.report_service = report_service
+
+    def run(self, task_id: str, video_path: str) -> str:
+        audio_path = self.media_service.prepare_audio(video_path)
+        transcript = self.speech_service.transcribe(audio_path)
+        claims = self.extraction_service.extract(transcript)
+        classified = self.classification_service.classify(claims)
+        evidence = self.search_service.find_evidence(classified)
+        results = self.verification_service.verify(classified, evidence)
+        return self.report_service.generate(task_id, results)
+```
+
+В этом примере `AnalysisService` относится к прикладному слою Backend API, а `AnalysisPipeline` координирует компоненты Worker. Сами специализированные сервисы выполняют отдельные операции. Такой подход поддерживает SRP и DIP и соответствует компонентной модели из раздела 1. Код является проектируемым каркасом: перед запуском необходимо реализовать методы сервисов, хранилища и публикации задач.
+
+### 4.10. Сводная таблица принципов
+
+| Принцип | Где применён | Фрагмент кода / модуль | Что даёт |
+|---|---|---|---|
+| KISS | Извлечение аудио | `media_processing.py`, `extract_audio()` | Простая реализация одной операции через FFmpeg |
+| YAGNI | Хранение результата | `save_temporary_report()` и решение не создавать историю анализов | Не реализуются функции, которых нет в текущих требованиях |
+| DRY | Проверка видео | `validation.py`, `validate_video_file()` | Единые правила валидации без дублирования |
+| SRP | Извлечение и классификация утверждений | `claim_extraction.py`, `claim_classification.py` | Каждый сервис отвечает за одну задачу |
+| OCP | Расширение классификаторов | `classifiers/base.py` | Новые классификаторы добавляются через общий контракт |
+| LSP | Подстановка реализации классификатора | `KeywordClassifier` | Реализация может заменять базовый контракт без изменения вызывающего кода |
+| ISP | Разделение доступа к файлам | `interfaces/storage.py` | Компоненты зависят только от нужных им операций |
+| DIP | Доступ к каталогу источников | `evidence_search.py`, `SourceRepository` | Бизнес-логика не зависит от конкретной БД |
 
 ---
 
-## 6. Дополнительные принципы разработки
+## 5. Дополнительные принципы разработки
 
-### 6.1 BDUF — масштабное проектирование прежде всего
+### 5.1. BDUF — Big Design Up Front
 
-**Что это:** Подход, при котором значительная часть архитектуры и требований проектируется до начала реализации.
+**Применимость в проекте:** до начала реализации уже определены функциональные требования, контейнеры, компоненты и основной сценарий взаимодействия. Это необходимо, поскольку обработка видео включает несколько последовательно связанных этапов и внешние интеграции.
 
-**Применимость в проекте:** Для системы предварительно определены основные функциональные требования, контейнеры, компоненты и взаимодействия между ними. Это помогает выявить архитектурные зависимости до написания кода.
+**Заключение: частично применяем.** Предварительно проектируем основные компоненты и контракты, но не пытаемся детально спроектировать каждую техническую мелочь до проверки моделей распознавания и поиска. Это снижает риск проектирования функций, которые затем придётся менять после экспериментов.
 
-**Заключение:** Полный BDUF не применяется, поскольку детали реализации NLP-обработки и поиска могут уточняться в ходе разработки. Используется предварительное архитектурное проектирование на уровне, достаточном для начала реализации.
+### 5.2. SoC — Separation of Concerns
 
-### 6.2 SoC — разделение ответственности
+**Применимость в проекте:** интерфейс отвечает за взаимодействие с пользователем; Backend API — за приём запроса, валидацию и выдачу результата; Processing Worker — за обработку видео и проверку утверждений; репозиторий — за чтение каталога источников.
 
-**Что это:** Принцип разделения программы на части, каждая из которых отвечает за отдельную задачу.
+**Заключение: применяем.** Разделение ответственности уже отражено в контейнерной и компонентной архитектуре и упрощает тестирование и замену отдельных частей системы.
 
-**Применимость в проекте:** Обработка видео, распознавание речи, выделение утверждений, классификация, поиск доказательств, проверка и формирование отчёта выделены в отдельные компоненты Processing Worker. Backend API отвечает за приём запросов и выдачу результата, а не за выполнение всего конвейера анализа.
+### 5.3. MVP — Minimum Viable Product
 
-**Заключение:** Принцип применяется, поскольку разделение обязанностей упрощает тестирование, сопровождение и замену отдельных этапов обработки.
+**Применимость в проекте:** первая версия должна поддерживать один основной сценарий UC-01: загрузка видео, извлечение аудио, распознавание речи, выделение и классификация утверждений, поиск по ограниченному каталогу источников, формирование статусов и отчёта.
 
-### 6.3 MVP — минимально жизнеспособный продукт
+**Заключение: применяем.** В первую версию не включаются личные кабинеты, история анализов, совместная работа пользователей и постоянное хранение отчётов, поскольку эти функции не требуются для проверки основной идеи системы.
 
-**Что это:** Минимальная версия продукта, которая реализует основные функции и позволяет проверить его практическую ценность.
+### 5.4. PoC — Proof of Concept
 
-**Применимость в проекте:** В первую версию входят загрузка видео или передача ссылки, извлечение аудио, распознавание речи, выделение и классификация утверждений, поиск по ограниченному каталогу источников, проверка и формирование отчёта.
+**Применимость в проекте:** до разработки полного приложения следует провести небольшой эксперимент: взять одно видео, получить транскрипцию, выделить несколько утверждений, выполнить поиск по одному или нескольким разрешённым источникам и сформировать пробный отчёт.
 
-**Заключение:** Подход применяется. В MVP не включаются личные кабинеты, история анализов, совместная работа пользователей и постоянное хранение результатов, поскольку эти возможности не требуются для проверки основной идеи системы.
-
-### 6.4 PoC — доказательство концепции
-
-**Что это:** Небольшой экспериментальный прототип, предназначенный для проверки технической реализуемости ключевой идеи.
-
-**Применимость в проекте:** До разработки полного приложения целесообразно проверить небольшой сквозной сценарий: обработать одно видео, получить транскрипцию, выделить несколько утверждений, найти материалы в одном-двух разрешённых источниках и сформировать пробный отчёт.
-
-**Заключение:** PoC рекомендуется выполнить до полноценной реализации. Он позволит оценить качество распознавания речи, пригодность методов выделения утверждений и доступность материалов во внешних источниках, не затрачивая ресурсы на разработку всего интерфейса и инфраструктуры.
+**Заключение: применяем как предварительный этап.** PoC позволит проверить техническую реализуемость ключевой цепочки и оценить качество распознавания речи, извлечения утверждений и поиска доказательств до разработки всего интерфейса и инфраструктуры.
 
 ---
 
-## Итог
+## 6. Заключение
 
-В лабораторной работе спроектирован вариант реализации сценария автоматической проверки фактических утверждений в политическом видеоматериале. Для детализации выбраны компоненты Processing Worker, поскольку в них сосредоточена основная последовательность обработки данных. Модель PostgreSQL ограничена каталогом разрешённых информационных источников; результаты отдельных запусков анализа предполагается передавать между компонентами в рамках задачи и сохранять только во временных файлах. Примеры кода демонстрируют предполагаемое применение KISS, YAGNI, DRY и принципов SOLID при будущей реализации системы.
+В работе выбран вариант использования UC-01 [FR-01] «Загрузка и анализ видеоматериала» из лабораторной работы №1. Для детализации использованы контейнер Processing Worker и его компоненты из C4-модели лабораторной работы №2. Диаграмма последовательности показывает полный путь запроса от пользователя через Web UI и Backend API до фоновой обработки, доступа к файловому хранилищу и PostgreSQL, поиска внешних материалов и возврата отчёта.
+
+В модели данных отдельно представлены фактическая структура PostgreSQL, содержащая каталог разрешённых источников, и дополнительная логическая ER-модель из пяти сущностей, предназначенная для демонстрации возможного расширения системы. Эти модели не смешиваются: дополнительные сущности не объявляются частью текущей реализации.
+
+На примерах проектируемого кода рассмотрены KISS, YAGNI, DRY и принципы SOLID. Для проекта также обоснованы решения по применению BDUF, SoC, MVP и PoC. Приведённые фрагменты кода являются основой для последующей реализации и должны быть перенесены в проект, дополнены и проверены перед тем, как работа будет представлена как реализованная.
