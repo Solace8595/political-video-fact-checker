@@ -100,7 +100,7 @@ sequenceDiagram
     participant Search as EvidenceSearchService
     participant Repo as SourceRepository
     participant DB as PostgreSQL
-    participant External as Разрешённые внешние источники
+    participant External as Внешние источники
     participant Verify as VerificationService
     participant Report as ReportGenerationService
     participant RC as ReportController
@@ -113,14 +113,14 @@ sequenceDiagram
 
     alt Видео некорректно или недоступно
         App-->>VC: ValidationError(code, message)
-        VC-->>UI: 400 ValidationError(code, message)
+        VC-->>UI: 400 ValidationError
         UI-->>User: showError(message)
     else Видео прошло проверку
         App->>App: createTaskId()
         App->>FS: saveVideo(file, videoUrl)
         FS-->>App: videoPath
         App->>Publisher: publishAnalysisTask(taskId, videoPath)
-        Publisher->>Redis: enqueueTask(queueName, taskId, videoPath)
+        Publisher->>Redis: enqueueTask(taskId, videoPath)
         Redis-->>Publisher: taskQueued(taskId)
         Publisher-->>App: taskPublished(taskId)
         App-->>VC: AnalysisAccepted(taskId)
@@ -128,9 +128,9 @@ sequenceDiagram
         UI-->>User: showProcessing(taskId)
 
         par Фоновая обработка видео
-            Consumer->>Redis: reserveTask(queueName="analysis")
+            Consumer->>Redis: reserveTask(queueName)
             Redis-->>Consumer: AnalysisTask(taskId, videoPath)
-            Consumer->>Redis: setTaskStatus(taskId, status="processing")
+            Consumer->>Redis: setTaskStatus(taskId, processing)
             Redis-->>Consumer: statusUpdated
 
             Consumer->>Media: prepareAudio(videoPath)
@@ -141,19 +141,19 @@ sequenceDiagram
             FS-->>Media: audioPath
             Media-->>Consumer: AudioPrepared(audioPath)
 
-            Consumer->>ASR: transcribe(audioPath, language="ru")
-
-            alt Ошибка распознавания речи
+            Consumer->>ASR: transcribe(audioPath, language)
+            alt Ошибка распознавания
                 ASR-->>Consumer: RecognitionError(code, message)
-                Consumer->>Redis: setTaskStatus(taskId, status="failed", error=message)
+                Consumer->>Redis: setTaskStatus(taskId, failed)
                 Redis-->>Consumer: statusUpdated
-            else Распознавание выполнено успешно
+            else Распознавание успешно
                 ASR-->>Consumer: Transcript(text, segments)
                 Consumer->>Extract: extractClaims(transcript)
                 Extract-->>Consumer: claims
 
-                alt Фактические утверждения не найдены
-                    Note over Consumer,Extract: claims = []; verificationResults = []; warnings = ["no_claims"]
+                alt Утверждения не найдены
+                    Note over Consumer,Extract: Фактические утверждения отсутствуют
+                    Consumer->>Consumer: createEmptyAnalysisResult()
                 else Утверждения найдены
                     Consumer->>Classify: classifyClaims(claims)
                     Classify-->>Consumer: classifiedClaims
@@ -165,36 +165,38 @@ sequenceDiagram
                     Repo-->>Search: allowedSources
 
                     Search->>External: searchClaims(classifiedClaims, allowedSources)
-
-                    alt Внешний поисковый сервис недоступен
+                    alt Поисковый сервис недоступен
                         External-->>Search: SearchError(code, message)
-                        Search->>Search: buildEmptyResult(warning)
+                        Search->>Search: buildResultWithoutEvidence()
                     else Поиск выполнен успешно
                         External-->>Search: evidenceItems
-                        Search->>Search: buildResult(evidenceItems)
+                        Search->>Search: buildEvidenceResult(evidenceItems)
                     end
 
                     Search-->>Consumer: evidenceResult
-                    Consumer->>Verify: verifyClaims(classifiedClaims, evidenceResult.items)
+                    Consumer->>Verify: verifyClaims(classifiedClaims, evidenceResult)
 
-                    opt Требуется получение содержимого найденных материалов
+                    opt Требуется получение содержимого материалов
                         Verify->>External: fetchEvidenceContent(evidenceUrls)
                         External-->>Verify: sourceContent
                     end
 
                     Verify-->>Consumer: verificationResults
+                    Consumer->>Consumer: buildAnalysisResult(verificationResults)
                 end
 
-                Consumer->>Report: generateReport(taskId, claims, verificationResults, warnings)
+                Consumer->>Report: generateReport(taskId, analysisResult)
                 Report->>FS: saveTemporaryReport(taskId, reportContent)
                 FS-->>Report: reportPath
                 Report-->>Consumer: reportPath
-                Consumer->>Redis: storeTaskResult(taskId, reportPath, status="completed")
+                Consumer->>Redis: storeTaskResult(taskId, reportPath)
                 Redis-->>Consumer: resultStored
+                Consumer->>Redis: setTaskStatus(taskId, completed)
+                Redis-->>Consumer: statusUpdated
             end
 
-        and Опрос состояния задачи
-            loop Пока задача находится в очереди или выполняется
+        and Проверка состояния задачи
+            loop Пока задача выполняется
                 UI->>VC: getAnalysisStatus(taskId)
                 VC->>App: getAnalysisStatus(taskId)
                 App->>Redis: getTaskStatus(taskId)
@@ -217,7 +219,13 @@ sequenceDiagram
             User->>UI: downloadReport()
             UI-->>User: saveReportFile(reportContent)
         else Анализ завершился с ошибкой
-            UI-->>User: showAnalysisError(status.error)
+            UI->>VC: getAnalysisStatus(taskId)
+            VC->>App: getAnalysisStatus(taskId)
+            App->>Redis: getTaskStatus(taskId)
+            Redis-->>App: failed
+            App-->>VC: AnalysisStatus(failed)
+            VC-->>UI: AnalysisStatus(failed)
+            UI-->>User: showAnalysisError()
         end
     end
 ```
